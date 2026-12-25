@@ -3,8 +3,7 @@ from pwdlib import PasswordHash
 from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
-from database import get_async_db
-from sqlalchemy.ext.asyncio import AsyncSession
+from database import DbSession
 from typing import Annotated
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, or_, update
@@ -12,11 +11,10 @@ from auth.models import UserModel
 from auth.schemas import UserSchemaOut, Token, UserRegister
 import uuid
 import hashlib
-
+from auth.dependencies import get_current_user
 
 auth_router = APIRouter()
 
-DbSession = Annotated[AsyncSession, Depends(get_async_db)]
 LoginData = Annotated[OAuth2PasswordRequestForm, Depends()]
 
 def get_hash_for_refresh(refr_tok: str) -> str:
@@ -37,7 +35,7 @@ def set_tokens_in_cookie(response: Response, access_token: str, refresh_token: s
         value = access_token,
         httponly = True,
         max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        secure=True,
+        secure=False,
         samesite="lax",
     )
 
@@ -45,18 +43,9 @@ def set_tokens_in_cookie(response: Response, access_token: str, refresh_token: s
         key='refresh_token',
         value = refresh_token,
         httponly = True,
-        secure=True,
+        secure=False,
         samesite="lax",
     )
-
-def get_access_from_cookie(request: Request):
-    token = request.cookies.get('access_token')
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail='Token not found'
-        )
-    return token
 
 def create_access_token(data: dict) -> str:
     """Создание access токена"""
@@ -97,7 +86,7 @@ async def authenticate_user(login: str, password: str, db: DbSession):
         detail="Не существует такого пользователя"
     )
 
-@auth_router.post("/login")
+@auth_router.post("/login", tags=["authentification"])
 async def login_for_access_token(response: Response, data: LoginData, db: DbSession):
     # если Depends пустой(без параметров), то прога думает, что надо создать объект класса, рядом с которым и находится Depends
     user = await authenticate_user(data.username, data.password, db)
@@ -125,7 +114,7 @@ async def login_for_access_token(response: Response, data: LoginData, db: DbSess
     return Token(token=access_token, token_type = "access_token")
     # В гите еще разобраться что делают кнопки индексировать изменения и делают ли они коммит таким образзом или нет
 
-@auth_router.post("/register")
+@auth_router.post("/register", status_code=status.HTTP_201_CREATED, tags=["authentification"])
 async def register_user(user: UserRegister, db: DbSession):
     query = select(UserModel).where(
         or_(
@@ -153,40 +142,7 @@ async def register_user(user: UserRegister, db: DbSession):
     await db.refresh(new_user) 
     return new_user
 
-# эта функция нужна для того чтобы при любом действии на сайте узнавать кто его делает
-async def get_current_user(db: DbSession, token: str = Depends(get_access_from_cookie)): 
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token expired"
-        )
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token is invalid"
-        )
-
-    user_id = payload.get('sub')
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token is invalid(no sub in payload)"
-        )
-
-    query = select(UserModel).where(UserModel.id == int(user_id))
-    user = (await db.execute(query)).scalars().first()
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token is invalid(no user with such id)"
-        )
-    
-    return user 
-
-@auth_router.post("/refresh")
+@auth_router.post("/refresh", tags=["authentification"])
 async def get_access_token_from_refresh(request: Request, response: Response, db: DbSession):
     refr_token = request.cookies.get('refresh_token')
     if not refr_token:
@@ -218,7 +174,7 @@ async def get_access_token_from_refresh(request: Request, response: Response, db
     await db.commit()
     return Token(token=access_token, token_type="access_token")
 
-@auth_router.post("/logout")
+@auth_router.post("/logout", tags=["authentification"])
 async def logout(response: Response, db: DbSession, user = Depends(get_current_user)):
     query = update(UserModel).where(UserModel.id == user.id).values(refresh_token="")
     await db.execute(query)
