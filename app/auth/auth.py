@@ -1,17 +1,17 @@
 import jwt
 from pwdlib import PasswordHash
-from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
+from ..config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
-from database import DbSession
+from ..database import DbSession
 from typing import Annotated
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select, or_, update
-from auth.models import UserModel
-from auth.schemas import UserSchemaOut, Token, UserRegister
+from .models import UserModel
+from .schemas import UserSchemaOut, Token, UserRegister
 import uuid
 import hashlib
-from auth.dependencies import get_current_user
+from .dependencies import get_current_user
 
 auth_router = APIRouter()
 

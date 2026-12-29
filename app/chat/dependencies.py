@@ -1,8 +1,8 @@
-from database import DbSession
-from chat.models import ChatModel, ParticipantsModel, GroupRole
+from ..database import DbSession
+from .models import ChatModel, ParticipantsModel, GroupRole
 from sqlalchemy import select
 from fastapi import Depends, HTTPException, status
-from auth.dependencies import get_current_user
+from ..auth.dependencies import get_current_user
 
 def required_roles(*allowed_roles: GroupRole):
     async def check_roles(chat_id: int, db: DbSession, current_user = Depends(get_current_user)):

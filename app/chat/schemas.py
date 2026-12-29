@@ -1,4 +1,4 @@
-from auth.schemas import Base
+from ..auth.schemas import Base
 from typing import List, Annotated
 from pydantic import AfterValidator, PositiveInt, StringConstraints, Field
 from datetime import datetime

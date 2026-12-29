@@ -1,7 +1,7 @@
 import jwt
-from config import SECRET_KEY, ALGORITHM
-from auth.models import UserModel
-from database import DbSession
+from ..config import SECRET_KEY, ALGORITHM
+from ..auth.models import UserModel
+from ..database import DbSession
 from starlette.requests import HTTPConnection
 from fastapi import Depends, HTTPException, status
 from sqlalchemy import select

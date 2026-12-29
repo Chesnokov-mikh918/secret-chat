@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, WebSocket, WebSocketDisconnect
-from database import DbSession
-from chat.schemas import CreateDirectIn, CreateGroupIn, ChangeIn, AddGroupIn, GetChatsOut
-from chat.models import ChatModel, ParticipantsModel, GroupRole, MessageModel
+from ..database import DbSession
+from .schemas import CreateDirectIn, CreateGroupIn, ChangeIn, AddGroupIn, GetChatsOut
+from .models import ChatModel, ParticipantsModel, GroupRole, MessageModel
 from sqlalchemy import select, and_, join, func, delete
-from auth.models import UserModel
+from ..auth.models import UserModel
 import asyncio
 from sqlalchemy.exc import IntegrityError
-from chat.dependencies import required_roles
-from auth.dependencies import get_current_user
-from chat.conn_manager import ConnectionManager
+from .dependencies import required_roles
+from ..auth.dependencies import get_current_user
+from .conn_manager import ConnectionManager
 
 websocket_manager = ConnectionManager()
 chat_router = APIRouter()
